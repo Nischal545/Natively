@@ -86,14 +86,34 @@ class PartOfSpeech(models.Model):
 class LexicalEntry(TimeStampedModel):
     """Core headword and entry metadata with native script and Latin romanization."""
 
+    CONTENT_SOURCES = [
+        ("manual", "Manual Curation"),
+        ("ai_generated", "AI Generated"),
+        ("external_api", "External API"),
+        ("automated_pipeline", "Automated Pipeline"),
+    ]
+    VERIFICATION_STATUSES = [
+        ("unverified", "Unverified"),
+        ("community_verified", "Community Verified"),
+        ("expert_verified", "Expert Verified"),
+    ]
+    ENTRY_TYPES = [
+        ("word", "Single Word"),
+        ("phrase", "Multi-Word Phrase"),
+    ]
+
     language = models.ForeignKey(Language, on_delete=models.RESTRICT, related_name="lexical_entries")
     headword = models.CharField(max_length=255, db_index=True)
+    entry_type = models.CharField(max_length=20, choices=ENTRY_TYPES, default="word")
     romanization = models.CharField(max_length=255, blank=True, null=True, db_index=True)
     phonetics_ipa = models.CharField(max_length=255, blank=True, null=True)
     etymology = models.TextField(blank=True, null=True)
     lemma = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="inflected_forms"
     )
+    source_type = models.CharField(max_length=30, choices=CONTENT_SOURCES, default="manual")
+    confidence_score = models.FloatField(default=1.0)
+    verification_status = models.CharField(max_length=30, choices=VERIFICATION_STATUSES, default="unverified")
     is_verified = models.BooleanField(default=False)
 
     class Meta:
@@ -129,6 +149,12 @@ class Meaning(TimeStampedModel):
     definition_text = models.TextField()
     register = models.CharField(max_length=50, choices=REGISTERS, default="general")
     sort_order = models.PositiveIntegerField(default=1)
+    source_type = models.CharField(
+        max_length=30,
+        choices=LexicalEntry.CONTENT_SOURCES,
+        default="manual",
+    )
+    confidence_score = models.FloatField(default=1.0)
 
     class Meta:
         db_table = "meanings"
@@ -149,6 +175,13 @@ class Translation(models.Model):
     translated_text = models.TextField()
     transliteration = models.TextField(blank=True, null=True)
     context_notes = models.TextField(blank=True, null=True)
+    source_type = models.CharField(
+        max_length=30,
+        choices=LexicalEntry.CONTENT_SOURCES,
+        default="manual",
+    )
+    confidence_score = models.FloatField(default=1.0)
+    is_verified = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -355,3 +388,91 @@ class MissingWordLog(models.Model):
 
     def __str__(self):
         return f"Missing '{self.queried_term}' (Searched {self.search_count} times)"
+
+
+class SentenceTranslationRecord(TimeStampedModel):
+    """Cached and persistent sentence-level and phrase-level translations."""
+
+    source_language = models.ForeignKey(
+        Language, on_delete=models.RESTRICT, related_name="source_sentence_translations"
+    )
+    target_language = models.ForeignKey(
+        Language, on_delete=models.RESTRICT, related_name="target_sentence_translations"
+    )
+    source_text = models.TextField()
+    source_text_hash = models.CharField(max_length=64, db_index=True)
+    translated_text = models.TextField()
+    provider = models.CharField(max_length=100, default="offline_fallback")
+    confidence_score = models.FloatField(default=0.85)
+    is_ai_generated = models.BooleanField(default=True)
+    verification_status = models.CharField(
+        max_length=30,
+        choices=[
+            ("unverified", "Unverified"),
+            ("verified", "Verified"),
+            ("flagged", "Flagged"),
+        ],
+        default="unverified",
+    )
+    usage_count = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "sentence_translation_records"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_language", "target_language", "source_text_hash"],
+                name="uq_sentence_trans_hash",
+            )
+        ]
+        verbose_name = "Sentence Translation Record"
+        verbose_name_plural = "Sentence Translation Records"
+
+    def __str__(self):
+        return f"{self.source_language.iso_639_1}->{self.target_language.iso_639_1}: {self.source_text[:30]}"
+
+
+class PipelineExecutionLog(models.Model):
+    """Telemetry monitoring the automated dictionary & translation pipeline."""
+
+    STAGE_CHOICES = [
+        ("cache_hit", "Cache Hit"),
+        ("db_hit", "Database Hit"),
+        ("api_enrichment", "External API Enrichment"),
+        ("ai_generation", "AI Model Generation"),
+        ("validation_failed", "Validation Failed"),
+        ("saved_to_db", "Persisted to Master Database"),
+        ("translation_served", "Translation Served"),
+    ]
+    STATUS_CHOICES = [
+        ("success", "Success"),
+        ("warning", "Warning"),
+        ("error", "Error"),
+        ("fallback", "Fallback Used"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    query_text = models.CharField(max_length=255)
+    source_language = models.ForeignKey(
+        Language, on_delete=models.SET_NULL, null=True, blank=True, related_name="pipeline_source_logs"
+    )
+    target_language = models.ForeignKey(
+        Language, on_delete=models.SET_NULL, null=True, blank=True, related_name="pipeline_target_logs"
+    )
+    pipeline_stage = models.CharField(max_length=50, choices=STAGE_CHOICES)
+    provider = models.CharField(max_length=100)
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES)
+    confidence_score = models.FloatField(default=1.0)
+    latency_ms = models.PositiveIntegerField(default=0)
+    tokens_used = models.PositiveIntegerField(default=0)
+    estimated_cost_usd = models.DecimalField(max_digits=10, decimal_places=6, default=0.0)
+    error_message = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "pipeline_execution_logs"
+        ordering = ["-created_at"]
+        verbose_name = "Pipeline Execution Log"
+        verbose_name_plural = "Pipeline Execution Logs"
+
+    def __str__(self):
+        return f"[{self.status}] {self.query_text} via {self.provider} ({self.latency_ms}ms)"

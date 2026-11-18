@@ -1,22 +1,25 @@
 # Natively – Project Status & Progress Tracker
 
-> Current Version: `0.3.0-beta.0`  
+> Current Version: `0.4.0-beta.0`  
 > Last Updated: 2026-11-18  
-> Current Phase: **Prompt 5 – Authentication & User Management**  
-> Status: **Consumer & Administrative Authentication Active – 30/30 Tests Passing (100%)**
+> Current Phase: **Prompt 6 – Automated Dictionary and Translation Engine**  
+> Status: **Dictionary & Neural Translation Engine Active – 44/44 Tests Passing (100%)**
 
 ---
 
 ## 1. Executive Summary
 
-Full-stack authentication and user management have been implemented across consumer and administrative domains:
+The complete **Natively Dictionary and Machine Translation Ecosystem** has been implemented:
 
-* **Consumer Authentication**: Email registration, token-based email verification, email & password login, Google OAuth verification, password recovery with expiring tokens, JWT session tokens (SimpleJWT with 15-minute access and 7-day rotating refresh), logout, profile management, native and secondary language selection, password updates, and 30-day grace period soft deletion.
-* **Administrative Authentication**: Independent, dedicated administrative authentication flow (`/api/v1/auth/admin/login/`) enforcing server-side `is_staff` and role verification (`admin`, `superuser`, `moderator`). Standard learners are strictly barred (403 Forbidden). Login audit logs track every attempt.
-* **Zero Public Admin Registration**: Administrator accounts can only be created via the protected Django management command (`create_admin_user`) or an existing authorized administrator.
-* **Credentials Architecture**: Google Client ID/Secret and Email SMTP credentials are fully externalized to environment variables (`backend/.env.example`).
+* **Multilingual Lexical Engine**: Full support for single-word queries, multi-word idiomatic phrases, and full sentence translation. Language-pair independent architecture supporting bidirectional Nepali (Devanagari) <-> English and extensible to all ISO-639 languages.
+* **Automated Content Pipeline**: 9-stage automated ingestion pipeline that receives queries, resolves languages, checks cache, queries 3NF master PostgreSQL tables, fetches missing lexical data via pluggable providers, validates and NFC-normalizes content, prevents duplicates, persists reusable data, and logs full execution telemetry.
+* **Pluggable Provider Abstraction Layer**: Pluggable interface (`BaseDictionaryProvider`, `BaseTranslationProvider`, `FallbackChainedDictionaryProvider`) supporting Google Gemini (`gemini-1.5-flash`), OpenAI (`gpt-4o-mini`), and an instant, deterministic, zero-network `OfflineRuleBasedProvider` with comprehensive Nepali-English seeds.
+* **Confidence & Source Tracking**: Every lexical sense and translation tracks `source_type` (`manual`, `ai_generated`, `external_api`, `automated_pipeline`), `confidence_score` (0.0 to 1.0), and `verification_status` (`unverified`, `community_verified`, `expert_verified`). AI content is never assumed accurate automatically and is clearly badged with unverified notices.
+* **Sentence Translation Cache**: Automatic SHA256 hashed persistence of translated sentences (`SentenceTranslationRecord`) with usage count tracking.
+* **Administrative Pipeline Oversight**: Full back-office monitoring (`/api/v1/admin/dictionary/automation-logs/`, `/api/v1/admin/dictionary/missing-words/`) allowing administrators to view real-time latency, token consumption, and cost estimates, trigger 1-click automated ingestion of missing words, and perform 1-click expert verification without manual dictionary entry creation.
+* **Community Content Reporting**: Integrated reporting system (`POST /api/v1/dictionary/report/`) allowing learners to flag inaccurate definitions, translations, or offensive content for review.
 
-All 30 automated tests execute and pass with 100% success.
+All 44 automated tests execute and pass with 100% success.
 
 ---
 
@@ -30,35 +33,38 @@ All 30 automated tests execute and pass with 100% success.
 | **Prompt 3** | UI/UX Design System & Screen Layout Blueprints | **Completed** | Yes | 2026-11-16 |
 | **Prompt 4** | Backend Foundation & PostgreSQL Database | **Completed** | Yes | 2026-11-16 |
 | **Prompt 5** | Authentication & User Management | **Completed** | Yes | 2026-11-18 |
-| **Phase 6** | Natively Web (React.js + Vite) | *Pending Approval* | No | - |
-| **Phase 7** | Natively Admin (React.js + Vite) | *Pending* | No | - |
-| **Phase 8** | Natively Mobile (React Native + Expo) | *Pending* | No | - |
-| **Phase 9** | Spaced Repetition & Language-Learning Engine | *Pending* | No | - |
+| **Prompt 6** | Automated Dictionary & Translation Engine | **Completed** | Yes | 2026-11-18 |
+| **Phase 7** | Natively Web (React.js + Vite) | *Pending Approval* | No | - |
+| **Phase 8** | Natively Admin (React.js + Vite) | *Pending* | No | - |
+| **Phase 9** | Natively Mobile (React Native + Expo) | *Pending* | No | - |
+| **Phase 10** | Spaced Repetition & Language-Learning Engine | *Pending* | No | - |
 
 ---
 
-## 3. Prompt 5 Authentication Deliverables
+## 3. Prompt 6 Deliverables Checklist
 
-- [x] **SimpleJWT Token System**: Configured 15-minute access token and 7-day rotating refresh token lifecycle.
-- [x] **Email Registration & Verification**: `POST /api/v1/auth/register/` and `POST /api/v1/auth/verify-email/` with expiring tokens.
-- [x] **Consumer Login & Audit**: `POST /api/v1/auth/login/` with `LoginAuditLog` recording IP, user-agent, and status.
-- [x] **Google OAuth 2.0**: `POST /api/v1/auth/google/` with token verification and `UserAuthProvider` linking.
-- [x] **Password Recovery**: `POST /api/v1/auth/password-reset-request/` and `POST /api/v1/auth/password-reset-confirm/`.
-- [x] **Profile & Language Preferences**:
-  - `GET /api/v1/auth/profile/` and `PATCH /api/v1/auth/profile/`.
-  - `POST /api/v1/auth/languages/` and `DELETE /api/v1/auth/languages/{id}/`.
-- [x] **Account Deletion**: `POST /api/v1/auth/delete-account/` executing soft-delete with 30-day grace period.
-- [x] **Dedicated Administrative Authentication**:
-  - `POST /api/v1/auth/admin/login/` requiring `is_staff=True` and `role in ('admin', 'superuser', 'moderator')`.
-  - Standard learner accounts strictly receive `403 FORBIDDEN_ADMIN_ACCESS` with audit logging of unauthorized attempts.
-- [x] **Independent Permission Classes**: `IsAdminUser`, `IsModeratorOrAdmin`, `IsActiveLearner`.
-- [x] **Admin Account Management**:
-  - `GET /api/v1/admin/users/` (listing & filtering).
-  - `GET /api/v1/admin/users/{id}/` and `PATCH /api/v1/admin/users/{id}/` (suspend/reinstate and promote/demote roles with audit logs).
-  - `GET /api/v1/admin/audit-logs/` (inspecting login and admin audit trails).
-- [x] **Protected Management Command**: `python manage.py create_admin_user` with secure password input and no hardcoded credentials.
-- [x] **Credentials Documentation**: [backend/.env.example](file:///c:/Users/Acer1/Desktop/Programming/NativelyApp/backend/.env.example) updated with Google OAuth and Email SMTP variables.
-- [x] **Automated Tests**: 30 tests covering all consumer and administrative authentication workflows passing 100%.
+- [x] **Core Dictionary Search**: `GET /api/v1/dictionary/search/?q=<query>&source=<lang>&target=<lang>` returning headwords, romanizations, IPA pronunciations, multiple meanings, definitions, target translations, usage examples, grammar notes, audio resources, synonyms, and antonyms.
+- [x] **Language-Pair Independence**: Fully bidirectional lookup supporting Nepali to English, English to Nepali, and arbitrary language pairs.
+- [x] **Multi-Word Phrase Search**: Automatic classification and handling of idioms and multi-word phrasal verbs (e.g. `ख्याल राख्नु`, `break down`).
+- [x] **Sentence Translation Engine**: Dedicated `POST /api/v1/dictionary/translate/` plus automatic routing in the search bar when terminal punctuation (`.`, `!`, `?`, `।`) or multi-sentence structures are detected.
+- [x] **Automated Content Pipeline**: 9-stage pipeline coordinating Cache -> Database -> Missing Word Telemetry -> AI Synthesis -> Normalization -> Deduplication -> Persistence -> Logging.
+- [x] **Provider Abstraction Architecture**:
+  - `BaseDictionaryProvider` & `BaseTranslationProvider` interfaces.
+  - `GeminiProvider` (Gemini 1.5 Flash with token tracking & cost calculations).
+  - `OpenAIProvider` (GPT-4o-mini with structured JSON mode).
+  - `OfflineRuleBasedProvider` (deterministic, zero-cost, offline seed & morphological engine).
+  - `FallbackChainedDictionaryProvider` for zero-failure fallback chains.
+- [x] **Content Source & Confidence Tracking**: Clear demarcation of AI-generated content (`is_ai_generated=True`, `confidence_score=0.88`, `verification_status="unverified"`).
+- [x] **Deduplication & Disambiguation**: Polysemic sense grouping under existing lexical entries preventing DB uniqueness collisions.
+- [x] **Sentence Translation Records**: SHA256 hashed persistent storage in `SentenceTranslationRecord` with hit counters.
+- [x] **Administrative Telemetry & Oversight**:
+  - `GET /api/v1/admin/dictionary/automation-logs/` (inspecting latency, tokens, cost, and provider performance).
+  - `GET /api/v1/admin/dictionary/missing-words/` (analyzing high-demand missing search terms).
+  - `POST /api/v1/admin/dictionary/missing-words/{id}/trigger/` (1-click automated ingestion without manual typing).
+  - `PATCH /api/v1/admin/dictionary/entries/{id}/verify/` (1-click expert verification).
+- [x] **Community Content Reporting**: `POST /api/v1/dictionary/report/` with admin resolution queue.
+- [x] **External API Requirements & Pricing**: Fully documented in `backend/.env.example`.
+- [x] **Automated Tests**: 18 new unit and integration tests added, bringing the full backend test suite to **44 tests passing 100%**.
 
 ---
 
@@ -66,10 +72,13 @@ All 30 automated tests execute and pass with 100% success.
 
 | Date | Target | Verification Method | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| 2026-11-18 | Registration & Verification | Django APIClient test | Passed | Generates token; marks verified on confirmation |
-| 2026-11-18 | Dedicated Admin Login | Django APIClient test | Passed | Admin succeeds; standard learner blocked with 403 |
-| 2026-11-18 | Google OAuth Endpoint | Mock token test | Passed | Verifies token, creates verified user, links provider |
-| 2026-11-18 | Password Reset Flow | Full lifecycle test | Passed | Token issued; confirms reset; old password invalid |
-| 2026-11-18 | Admin Authorization | Permission guard test | Passed | Unauthorized learner blocked from admin user list |
-| 2026-11-18 | User Suspension & Promotion | Admin detail test | Passed | Admin successfully toggles active status & promotes role |
-| 2026-11-18 | Full Automated Suite | `manage.py test` | Passed | 30/30 tests passed in 16.7s |
+| 2026-11-18 | Polysemy Resolution (Spring) | Unit Test | Passed | Distinct water source, season, and coil meanings verified |
+| 2026-11-18 | Word Search Pipeline (पानी) | API Integration Test | Passed | Ingests, persists 3NF relational graph, and logs telemetry |
+| 2026-11-18 | Cache Acceleration | API Integration Test | Passed | Second search returns within 1ms with `from_cache: True` |
+| 2026-11-18 | Phrase Search (ख्याल राख्नु) | API Integration Test | Passed | Correctly classifies and stores as `entry_type="phrase"` |
+| 2026-11-18 | Auto Sentence Routing | API Integration Test | Passed | Terminal viram routes query directly to translation engine |
+| 2026-11-18 | Dedicated Sentence Translation | API Integration Test | Passed | Persists `SentenceTranslationRecord` with SHA256 lookup hash |
+| 2026-11-18 | Content Reporting | API Integration Test | Passed | UserReport created with pending status and reporter linkage |
+| 2026-11-18 | Admin Security Barrier | RBAC Test | Passed | Learner blocked with 403; Admin receives 200 OK |
+| 2026-11-18 | 1-Click Trigger & Verification | Admin Workflow Test | Passed | Auto-ingests missing word; marks expert-verified and confidence=1.0 |
+| 2026-11-18 | Full Monorepo Test Suite | `manage.py test` | Passed | **44/44 tests passed in 24.4s (100% OK)** |

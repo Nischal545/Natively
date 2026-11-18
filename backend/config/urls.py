@@ -11,6 +11,7 @@ urlpatterns = [
         include(
             [
                 path("", include("apps.core.urls")),
+                path("", include("apps.users.urls")),
             ]
         ),
     ),

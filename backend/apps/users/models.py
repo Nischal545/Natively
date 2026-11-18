@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+from django.utils import timezone
 from apps.core.models import TimeStampedModel
 
 
@@ -55,6 +56,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)
+    is_deleted = models.BooleanField(default=False, help_text="Soft deletion flag with 30-day grace period")
+    deleted_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -72,10 +75,15 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.username} ({self.email}) [{self.role}]"
 
     def save(self, *args, **kwargs):
-        # Automatically align is_staff if role is admin or superuser
-        if self.role in ("admin", "superuser"):
+        if self.role in ("admin", "superuser", "moderator"):
             self.is_staff = True
         super().save(*args, **kwargs)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.is_active = False
+        self.deleted_at = timezone.now()
+        self.save(update_fields=["is_deleted", "is_active", "deleted_at", "updated_at"])
 
 
 class UserProfile(TimeStampedModel):
@@ -123,6 +131,74 @@ class UserAuthProvider(models.Model):
 
     def __str__(self):
         return f"{self.user.username} via {self.provider}"
+
+
+class EmailVerificationToken(models.Model):
+    """Secure tokens generated for email address confirmation."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="verification_tokens")
+    token = models.CharField(max_length=128, unique=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "email_verification_tokens"
+        verbose_name = "Email Verification Token"
+        verbose_name_plural = "Email Verification Tokens"
+
+    def is_valid(self):
+        return not self.is_used and timezone.now() < self.expires_at
+
+
+class PasswordResetToken(models.Model):
+    """Secure tokens generated for password recovery workflows."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_reset_tokens")
+    token = models.CharField(max_length=128, unique=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "password_reset_tokens"
+        verbose_name = "Password Reset Token"
+        verbose_name_plural = "Password Reset Tokens"
+
+    def is_valid(self):
+        return not self.is_used and timezone.now() < self.expires_at
+
+
+class LoginAuditLog(models.Model):
+    """Detailed audit telemetry tracking consumer and administrative authentication attempts."""
+
+    STATUS_CHOICES = [
+        ("success", "Success"),
+        ("failed", "Failed Authentication"),
+        ("locked", "Account Suspended / Locked"),
+        ("forbidden_role", "Forbidden Administrative Role"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email = models.CharField(max_length=255, db_index=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="login_logs")
+    ip_address = models.GenericIPAddressField(blank=True, null=True)
+    user_agent = models.TextField(blank=True, null=True)
+    is_admin_login = models.BooleanField(default=False)
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES)
+    failure_reason = models.CharField(max_length=255, blank=True, null=True)
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "login_audit_logs"
+        ordering = ["-timestamp"]
+        verbose_name = "Login Audit Log"
+        verbose_name_plural = "Login Audit Logs"
+
+    def __str__(self):
+        return f"[{self.timestamp}] {self.email} -> {self.status} (Admin: {self.is_admin_login})"
 
 
 class UserReport(TimeStampedModel):

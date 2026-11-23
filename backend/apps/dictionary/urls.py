@@ -1,6 +1,8 @@
 from django.urls import path
 from .views import (
     DictionarySearchView,
+    SearchSuggestionsView,
+    UserSearchHistoryView,
     SentenceTranslationView,
     LanguageListView,
     PartOfSpeechListView,
@@ -17,6 +19,8 @@ from .views import (
 urlpatterns = [
     # Consumer Dictionary & Translation APIs
     path("dictionary/search/", DictionarySearchView.as_view(), name="dictionary_search"),
+    path("dictionary/suggestions/", SearchSuggestionsView.as_view(), name="dictionary_suggestions"),
+    path("dictionary/history/", UserSearchHistoryView.as_view(), name="dictionary_history"),
     path("dictionary/translate/", SentenceTranslationView.as_view(), name="sentence_translate"),
     path("dictionary/languages/", LanguageListView.as_view(), name="languages_list"),
     path("dictionary/parts-of-speech/", PartOfSpeechListView.as_view(), name="pos_list"),

@@ -145,6 +145,65 @@ class PartOfSpeechListView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+class SearchSuggestionsView(APIView):
+    """Real-time autocomplete search suggestions."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        prefix = request.query_params.get("q", "").strip()
+        if not prefix or len(prefix) < 1:
+            return Response([], status=status.HTTP_200_OK)
+
+        # Match headword or romanization
+        entries = LexicalEntry.objects.filter(
+            headword__istartswith=prefix
+        )[:8]
+        if not entries.exists():
+            entries = LexicalEntry.objects.filter(
+                romanization__istartswith=prefix
+            )[:8]
+
+        results = [
+            {
+                "id": str(e.id),
+                "headword": e.headword,
+                "romanization": e.romanization,
+                "language": e.language.iso_639_1,
+                "entry_type": e.entry_type,
+            }
+            for e in entries
+        ]
+        return Response(results, status=status.HTTP_200_OK)
+
+
+class UserSearchHistoryView(APIView):
+    """List or clear authenticated learner's search telemetry."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        history = SearchHistory.objects.filter(user=request.user).order_by("-searched_at")[:50]
+        data = [
+            {
+                "id": str(h.id),
+                "query_text": h.query_text,
+                "language": h.language.iso_639_1 if h.language else None,
+                "result_count": h.result_count,
+                "searched_at": h.searched_at,
+            }
+            for h in history
+        ]
+        return Response(data, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        SearchHistory.objects.filter(user=request.user).delete()
+        return Response(
+            {"message": "Search history cleared successfully."},
+            status=status.HTTP_200_OK,
+        )
+
+
 class ContentReportCreateView(APIView):
     """Submit community report for inaccurate definitions, translations, or offensive content."""
 

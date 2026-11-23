@@ -1,25 +1,35 @@
 # Natively – Project Status & Progress Tracker
 
-> Current Version: `0.4.0-beta.0`  
-> Last Updated: 2026-11-18  
-> Current Phase: **Prompt 6 – Automated Dictionary and Translation Engine**  
-> Status: **Dictionary & Neural Translation Engine Active – 44/44 Tests Passing (100%)**
+> Current Version: `0.5.0-beta.0`  
+> Last Updated: 2026-11-24  
+> Current Phase: **Prompt 7 – Natively Web Application**  
+> Status: **Web Client Active & Built – 47/47 Backend Tests Passing (100%)**
 
 ---
 
 ## 1. Executive Summary
 
-The complete **Natively Dictionary and Machine Translation Ecosystem** has been implemented:
+The complete user-facing **Natively Web Client** (`apps/web`) has been developed, configured, and built:
 
-* **Multilingual Lexical Engine**: Full support for single-word queries, multi-word idiomatic phrases, and full sentence translation. Language-pair independent architecture supporting bidirectional Nepali (Devanagari) <-> English and extensible to all ISO-639 languages.
-* **Automated Content Pipeline**: 9-stage automated ingestion pipeline that receives queries, resolves languages, checks cache, queries 3NF master PostgreSQL tables, fetches missing lexical data via pluggable providers, validates and NFC-normalizes content, prevents duplicates, persists reusable data, and logs full execution telemetry.
-* **Pluggable Provider Abstraction Layer**: Pluggable interface (`BaseDictionaryProvider`, `BaseTranslationProvider`, `FallbackChainedDictionaryProvider`) supporting Google Gemini (`gemini-1.5-flash`), OpenAI (`gpt-4o-mini`), and an instant, deterministic, zero-network `OfflineRuleBasedProvider` with comprehensive Nepali-English seeds.
-* **Confidence & Source Tracking**: Every lexical sense and translation tracks `source_type` (`manual`, `ai_generated`, `external_api`, `automated_pipeline`), `confidence_score` (0.0 to 1.0), and `verification_status` (`unverified`, `community_verified`, `expert_verified`). AI content is never assumed accurate automatically and is clearly badged with unverified notices.
-* **Sentence Translation Cache**: Automatic SHA256 hashed persistence of translated sentences (`SentenceTranslationRecord`) with usage count tracking.
-* **Administrative Pipeline Oversight**: Full back-office monitoring (`/api/v1/admin/dictionary/automation-logs/`, `/api/v1/admin/dictionary/missing-words/`) allowing administrators to view real-time latency, token consumption, and cost estimates, trigger 1-click automated ingestion of missing words, and perform 1-click expert verification without manual dictionary entry creation.
-* **Community Content Reporting**: Integrated reporting system (`POST /api/v1/dictionary/report/`) allowing learners to flag inaccurate definitions, translations, or offensive content for review.
+* **React + Vite + TypeScript Architecture**: Production-grade client built with Vite 6, React 18, React Router 6, and Tailwind CSS.
+* **Nothing Technology-Inspired Design Language**: Strictly adheres to the 5-color palette (Dark Burgundy `#780000`, Primary Red `#C1121F`, Warm Cream `#FDF0D5`, Deep Navy `#003049`, Muted Blue `#669BBC`). Features 1px hairline rules, generous whitespace, confident sans-serif typography, monospaced tech accents, and **strict text-first buttons** (zero leading decorative icons).
+* **Accessible Devanagari Clearance**: Native Nepali Unicode text rendered with minimum `1.55em` line-height across all containers, ensuring diacritical matras and halants never clip.
+* **Full-Stack Feature Coverage**:
+  * **Landing Page**: Minimalist hero, instant interactive dictionary search bar, and architectural highlight cards.
+  * **Authentication & Onboarding**: Email/password registration with native language preference selection, sign-in with JWT token lifecycle, and account state management in `AuthContext`.
+  * **Learner Dashboard**: Real-time learning telemetry, SuperMemo SM-2 review count, saved words count, vocabulary decks, and recent search history.
+  * **Interactive Dictionary**: Real-time debounced autocomplete search suggestions, multi-meaning/sense rendering, parts of speech, registers, target translations, example sentences, grammar notes, pronunciation audio triggers, synonyms, antonyms, save-to-favorites toggle, and content error reporting.
+  * **Machine Translation**: Dedicated phrase and sentence translation with instantaneous bidirectional language swap.
+  * **Favorites & Collections**: Personal study decks with create, view, add, and remove operations.
+  * **Search History**: User search telemetry with instant re-query and clear actions.
+  * **Profile & Settings**: Display name, bio, target language proficiency configuration, password updates, and account soft-deletion with a 30-day grace period.
+* **Dynamic Advertising Contact Feature**:
+  * User-facing "Advertise with Natively" section detailing sponsorship formats (banners, word sponsors, audio spots).
+  * Contact button opens the user's default email client (`mailto:...`) prefilled with subject `"Advertising Inquiry - Natively Platform"` and structured inquiry template.
+  * Contact email address is fetched **dynamically** from the backend's public configuration endpoint (`/api/v1/config/public/`). Never hardcoded in React.
+  * Graceful fallback: "Copy Email Address" action with clipboard feedback and direct on-screen address display.
 
-All 44 automated tests execute and pass with 100% success.
+The frontend bundle successfully compiles (`tsc && vite build`) with zero errors, and all 47 backend tests pass 100%.
 
 ---
 
@@ -34,37 +44,30 @@ All 44 automated tests execute and pass with 100% success.
 | **Prompt 4** | Backend Foundation & PostgreSQL Database | **Completed** | Yes | 2026-11-16 |
 | **Prompt 5** | Authentication & User Management | **Completed** | Yes | 2026-11-18 |
 | **Prompt 6** | Automated Dictionary & Translation Engine | **Completed** | Yes | 2026-11-18 |
-| **Phase 7** | Natively Web (React.js + Vite) | *Pending Approval* | No | - |
-| **Phase 8** | Natively Admin (React.js + Vite) | *Pending* | No | - |
+| **Prompt 7** | Natively Web Application (React + Vite) | **Completed** | Yes | 2026-11-24 |
+| **Phase 8** | Natively Admin (React.js + Vite) | *Pending Approval* | No | - |
 | **Phase 9** | Natively Mobile (React Native + Expo) | *Pending* | No | - |
 | **Phase 10** | Spaced Repetition & Language-Learning Engine | *Pending* | No | - |
 
 ---
 
-## 3. Prompt 6 Deliverables Checklist
+## 3. Prompt 7 Deliverables Checklist
 
-- [x] **Core Dictionary Search**: `GET /api/v1/dictionary/search/?q=<query>&source=<lang>&target=<lang>` returning headwords, romanizations, IPA pronunciations, multiple meanings, definitions, target translations, usage examples, grammar notes, audio resources, synonyms, and antonyms.
-- [x] **Language-Pair Independence**: Fully bidirectional lookup supporting Nepali to English, English to Nepali, and arbitrary language pairs.
-- [x] **Multi-Word Phrase Search**: Automatic classification and handling of idioms and multi-word phrasal verbs (e.g. `ख्याल राख्नु`, `break down`).
-- [x] **Sentence Translation Engine**: Dedicated `POST /api/v1/dictionary/translate/` plus automatic routing in the search bar when terminal punctuation (`.`, `!`, `?`, `।`) or multi-sentence structures are detected.
-- [x] **Automated Content Pipeline**: 9-stage pipeline coordinating Cache -> Database -> Missing Word Telemetry -> AI Synthesis -> Normalization -> Deduplication -> Persistence -> Logging.
-- [x] **Provider Abstraction Architecture**:
-  - `BaseDictionaryProvider` & `BaseTranslationProvider` interfaces.
-  - `GeminiProvider` (Gemini 1.5 Flash with token tracking & cost calculations).
-  - `OpenAIProvider` (GPT-4o-mini with structured JSON mode).
-  - `OfflineRuleBasedProvider` (deterministic, zero-cost, offline seed & morphological engine).
-  - `FallbackChainedDictionaryProvider` for zero-failure fallback chains.
-- [x] **Content Source & Confidence Tracking**: Clear demarcation of AI-generated content (`is_ai_generated=True`, `confidence_score=0.88`, `verification_status="unverified"`).
-- [x] **Deduplication & Disambiguation**: Polysemic sense grouping under existing lexical entries preventing DB uniqueness collisions.
-- [x] **Sentence Translation Records**: SHA256 hashed persistent storage in `SentenceTranslationRecord` with hit counters.
-- [x] **Administrative Telemetry & Oversight**:
-  - `GET /api/v1/admin/dictionary/automation-logs/` (inspecting latency, tokens, cost, and provider performance).
-  - `GET /api/v1/admin/dictionary/missing-words/` (analyzing high-demand missing search terms).
-  - `POST /api/v1/admin/dictionary/missing-words/{id}/trigger/` (1-click automated ingestion without manual typing).
-  - `PATCH /api/v1/admin/dictionary/entries/{id}/verify/` (1-click expert verification).
-- [x] **Community Content Reporting**: `POST /api/v1/dictionary/report/` with admin resolution queue.
-- [x] **External API Requirements & Pricing**: Fully documented in `backend/.env.example`.
-- [x] **Automated Tests**: 18 new unit and integration tests added, bringing the full backend test suite to **44 tests passing 100%**.
+- [x] **Project Scaffolding**: Initialized `apps/web` with Vite, React 18, TypeScript, Tailwind CSS, and React Router 6.
+- [x] **Brand Design Tokens**: Tailored 5-color palette (`#780000`, `#C1121F`, `#FDF0D5`, `#003049`, `#669BBC`) and Nothing-inspired industrial aesthetic.
+- [x] **Text-First Action Buttons**: Enforced strict brand rule: zero leading decorative icons before button text.
+- [x] **Devanagari Clearance**: Styled all Nepali script containers with minimum `1.55em` line-height.
+- [x] **Public Configuration & Advertising**: Implemented `<AdvertiseSection />` dynamically fetching `advertising_contact_email` from `/api/v1/config/public/` with `mailto:` prefill and clipboard fallback. Zero hardcoding.
+- [x] **Landing Page**: Minimalist hero, live interactive search preview, feature grid, and advertising section.
+- [x] **Authentication Flows**: Login, Registration with native language selection, and session management in `AuthContext`.
+- [x] **Learner Dashboard**: SM-2 learning progress metrics, deck count, saved words count, and search history shortcuts.
+- [x] **Dictionary Interface**: Real-time autocomplete suggestions, full lexical result rendering, pronunciation audio triggers, grammar notes, parallel translations, synonyms, antonyms, and community error reporting.
+- [x] **Machine Translation**: Dedicated sentence translation with instantaneous language pair swap.
+- [x] **Favorites & Decks**: Full CRUD operations for custom vocabulary collections and favorite saved words.
+- [x] **Search History**: User search telemetry with 1-click re-query and clear history functionality.
+- [x] **Profile & Security Settings**: Display name, bio, target languages, password change, and 30-day soft account deletion.
+- [x] **Client Build Verification**: `npm run build` succeeds cleanly in 2.19s with zero TypeScript or bundling errors.
+- [x] **Backend Integration**: Connected all features to actual Django REST APIs; 47/47 backend tests passing.
 
 ---
 
@@ -72,13 +75,9 @@ All 44 automated tests execute and pass with 100% success.
 
 | Date | Target | Verification Method | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| 2026-11-18 | Polysemy Resolution (Spring) | Unit Test | Passed | Distinct water source, season, and coil meanings verified |
-| 2026-11-18 | Word Search Pipeline (पानी) | API Integration Test | Passed | Ingests, persists 3NF relational graph, and logs telemetry |
-| 2026-11-18 | Cache Acceleration | API Integration Test | Passed | Second search returns within 1ms with `from_cache: True` |
-| 2026-11-18 | Phrase Search (ख्याल राख्नु) | API Integration Test | Passed | Correctly classifies and stores as `entry_type="phrase"` |
-| 2026-11-18 | Auto Sentence Routing | API Integration Test | Passed | Terminal viram routes query directly to translation engine |
-| 2026-11-18 | Dedicated Sentence Translation | API Integration Test | Passed | Persists `SentenceTranslationRecord` with SHA256 lookup hash |
-| 2026-11-18 | Content Reporting | API Integration Test | Passed | UserReport created with pending status and reporter linkage |
-| 2026-11-18 | Admin Security Barrier | RBAC Test | Passed | Learner blocked with 403; Admin receives 200 OK |
-| 2026-11-18 | 1-Click Trigger & Verification | Admin Workflow Test | Passed | Auto-ingests missing word; marks expert-verified and confidence=1.0 |
-| 2026-11-18 | Full Monorepo Test Suite | `manage.py test` | Passed | **44/44 tests passed in 24.4s (100% OK)** |
+| 2026-11-24 | Web Client Scaffolding | Vite / TypeScript Build | Passed | `tsc && vite build` bundled 55 modules in 2.19s |
+| 2026-11-24 | Advertising Mailto & Fallback | Integration Review | Passed | Dynamic API fetch from `/config/public/`, mailto URL & clipboard fallback |
+| 2026-11-24 | Text-First Button Compliance | Component Audit | Passed | All Button instances use pure text labels, no leading icons |
+| 2026-11-24 | Devanagari Typography Clearance | CSS Audit | Passed | `font-devanagari` line-height set to `1.55em` to prevent matra clipping |
+| 2026-11-24 | Learning & Collection Endpoints | Django APIClient Test | Passed | Collection creation, item addition, and favorites toggle tested |
+| 2026-11-24 | Full Monorepo Backend Suite | `manage.py test` | Passed | **47/47 tests passed in 25.9s (100% OK)** |

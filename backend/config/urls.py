@@ -13,6 +13,7 @@ urlpatterns = [
                 path("", include("apps.core.urls")),
                 path("", include("apps.users.urls")),
                 path("", include("apps.dictionary.urls")),
+                path("", include("apps.learning.urls")),
             ]
         ),
     ),

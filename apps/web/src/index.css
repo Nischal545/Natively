@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #003049;
+    background-color: #FDF0D5;
+  }
+
+  /* Accessible Devanagari Clearance: minimum 1.55em line-height to avoid clipping matras and halants */
+  .font-devanagari, [lang="ne"] {
+    font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    line-height: 1.55em;
+  }
+}
+
+/* Nothing-Inspired Industrial Hairlines & Grids */
+.hairline-border {
+  border: 1px solid rgba(0, 48, 73, 0.15);
+}
+
+.hairline-border-dark {
+  border: 1px solid rgba(253, 240, 213, 0.2);
+}
+
+.mono-accent {
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 0.05em;
+}

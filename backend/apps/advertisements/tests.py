@@ -188,3 +188,163 @@ class AdvertisementEngineTests(TestCase):
         )
         self.assertEqual(exec_failed.execution_status, "failed")
         self.assertEqual(exec_failed.failure_reason, "asset_load_timeout")
+
+
+class AdminAdvertisementAPITests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        from apps.advertisements.models import AdInquiry
+
+        User = get_user_model()
+        self.client = APIClient()
+
+        # Create admin user
+        self.admin = User.objects.create_superuser(
+            username="testadmin",
+            email="admin@natively.com",
+            password="SecureAdminPassword123!",
+            role="admin",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+        # Create learner user (non-admin)
+        self.learner = User.objects.create_user(
+            username="testlearner",
+            email="learner@natively.com",
+            password="LearnerPassword123!",
+            role="learner",
+        )
+
+        # Seed advertiser & campaign
+        self.advertiser = Advertiser.objects.create(
+            company_name="Everest Teas",
+            contact_name="Sunil Adhikari",
+            contact_email="sunil@everesttea.com",
+        )
+        self.campaign = AdCampaign.objects.create(
+            advertiser=self.advertiser,
+            name="Spring Harvest Promo",
+            start_date=timezone.now().date(),
+            end_date=(timezone.now() + timedelta(days=60)).date(),
+        )
+        self.placement = AdPlacement.objects.create(
+            id="web_banner",
+            name="Web Top Banner",
+            platform="web",
+            supported_format="image",
+            max_playback_duration_seconds=15,
+        )
+        self.creative = AdCreative.objects.create(
+            campaign=self.campaign,
+            name="Spring Tea Banner",
+            asset_url="https://assets.natively.com/ads/tea.png",
+            asset_type="image",
+            playback_duration_seconds=12,
+            click_destination_url="https://everesttea.com",
+            alt_text="Fresh organic tea from Nepal",
+            is_approved=True,
+        )
+        now = timezone.now()
+        self.schedule = AdSchedule.objects.create(
+            campaign=self.campaign,
+            creative=self.creative,
+            placement=self.placement,
+            scheduled_start=now - timedelta(hours=2),
+            scheduled_end=now + timedelta(hours=48),
+            priority=8,
+            schedule_status="scheduled",
+        )
+
+    def test_admin_dashboard_stats_endpoint(self):
+        """Admin dashboard returns aggregated operational metrics."""
+        response = self.client.get("/api/v1/admin/dashboard/stats/")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()["data"]
+        self.assertIn("users", data)
+        self.assertIn("advertisements", data)
+        self.assertIn("content_pipeline", data)
+        self.assertIn("notifications", data)
+        self.assertGreaterEqual(data["users"]["total"], 1)
+
+    def test_admin_execution_queue_prioritization(self):
+        """Ad execution queue returns active candidates in priority order."""
+        response = self.client.get("/api/v1/admin/advertisements/queue/?placement=web_banner")
+        self.assertEqual(response.status_code, 200)
+        queue = response.json()["data"]["queue"]
+        self.assertGreaterEqual(len(queue), 1)
+        self.assertEqual(queue[0]["priority"], 8)
+        self.assertEqual(queue[0]["playback_duration_seconds"], 12)
+
+    def test_admin_schedule_pause_and_resume(self):
+        """Admin can pause and resume active flight schedules."""
+        # Pause
+        pause_resp = self.client.post(f"/api/v1/admin/advertisements/schedules/{self.schedule.id}/pause/")
+        self.assertEqual(pause_resp.status_code, 200)
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.schedule_status, "paused")
+
+        # Resume
+        resume_resp = self.client.post(f"/api/v1/admin/advertisements/schedules/{self.schedule.id}/resume/")
+        self.assertEqual(resume_resp.status_code, 200)
+        self.schedule.refresh_from_db()
+        self.assertIn(self.schedule.schedule_status, ["scheduled", "running"])
+
+    def test_admin_inquiry_management(self):
+        """Admin can record, view, and update advertiser inquiries."""
+        post_resp = self.client.post(
+            "/api/v1/admin/advertisements/inquiries/",
+            {
+                "advertiser_name": "Rita Gurung",
+                "company_name": "Pokhara Adventures",
+                "contact_email": "rita@pokhara.com",
+                "message": "Interested in mobile banner placement for trekking season.",
+                "requested_budget": "1500.00",
+                "status": "pending",
+                "source": "email_inquiry",
+            },
+            format="json",
+        )
+        self.assertEqual(post_resp.status_code, 201)
+        inquiry_id = post_resp.json()["data"]["id"]
+
+        # Update status and internal notes
+        patch_resp = self.client.patch(
+            f"/api/v1/admin/advertisements/inquiries/{inquiry_id}/",
+            {"status": "contacted", "internal_notes": "Sent rate card on Nov 24."},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.json()["data"]["status"], "contacted")
+        self.assertEqual(patch_resp.json()["data"]["internal_notes"], "Sent rate card on Nov 24.")
+
+    def test_admin_config_email_update_and_validation(self):
+        """Admin can update advertising contact email with validation, reflected publicly."""
+        # Invalid email rejected
+        bad_resp = self.client.patch(
+            "/api/v1/admin/config/",
+            {"ADVERTISING_CONTACT_EMAIL": "invalid-not-an-email"},
+            format="json",
+        )
+        self.assertEqual(bad_resp.status_code, 400)
+        self.assertEqual(bad_resp.json()["error"]["code"], "INVALID_EMAIL")
+
+        # Valid email accepted
+        good_resp = self.client.patch(
+            "/api/v1/admin/config/",
+            {"ADVERTISING_CONTACT_EMAIL": "sponsor@natively.com"},
+            format="json",
+        )
+        self.assertEqual(good_resp.status_code, 200)
+
+        # Check public config endpoint reflects change immediately
+        public_resp = self.client.get("/api/v1/config/public/")
+        self.assertEqual(public_resp.status_code, 200)
+        self.assertEqual(public_resp.json()["data"]["advertising_contact_email"], "sponsor@natively.com")
+
+    def test_non_admin_forbidden_from_admin_endpoints(self):
+        """Learners without staff/admin role are rejected with 403 Forbidden."""
+        self.client.force_authenticate(user=self.learner)
+        resp = self.client.get("/api/v1/admin/dashboard/stats/")
+        self.assertEqual(resp.status_code, 403)
+

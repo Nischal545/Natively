@@ -95,7 +95,8 @@ class AdCreative(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     campaign = models.ForeignKey(AdCampaign, on_delete=models.CASCADE, related_name="creatives")
     name = models.CharField(max_length=255)
-    asset_url = models.TextField()
+    asset_file = models.FileField(upload_to="advertisements/", blank=True, null=True)
+    asset_url = models.TextField(blank=True, default="")
     asset_type = models.CharField(max_length=20, choices=CREATIVE_TYPES)
     playback_duration_seconds = models.PositiveIntegerField(
         default=15,
@@ -271,3 +272,41 @@ class AdAnalyticsDaily(models.Model):
 
     def __str__(self):
         return f"{self.schedule} on {self.date}: {self.impressions_count} impr, {self.clicks_count} clicks"
+
+
+class AdInquiry(TimeStampedModel):
+    """Incoming advertising inquiry submitted via contact form or logged from email inquiries."""
+
+    STATUS_CHOICES = [
+        ("pending", "Pending Review"),
+        ("reviewing", "Under Review"),
+        ("contacted", "Contacted"),
+        ("converted", "Converted to Campaign"),
+        ("rejected", "Rejected / Declined"),
+    ]
+
+    SOURCE_CHOICES = [
+        ("email_inquiry", "Email Inquiry"),
+        ("website_form", "Website Form"),
+        ("direct_outreach", "Direct Outreach"),
+    ]
+
+    advertiser_name = models.CharField(max_length=255)
+    company_name = models.CharField(max_length=255, blank=True, null=True)
+    contact_email = models.EmailField()
+    contact_phone = models.CharField(max_length=50, blank=True, null=True)
+    message = models.TextField()
+    requested_budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    source = models.CharField(max_length=30, choices=SOURCE_CHOICES, default="email_inquiry")
+    internal_notes = models.TextField(blank=True, null=True)
+    follow_up_date = models.DateField(blank=True, null=True)
+
+    class Meta:
+        db_table = "ad_inquiries"
+        ordering = ["-created_at"]
+        verbose_name = "Ad Inquiry"
+        verbose_name_plural = "Ad Inquiries"
+
+    def __str__(self):
+        return f"Inquiry from {self.advertiser_name} ({self.contact_email}) [{self.status}]"
